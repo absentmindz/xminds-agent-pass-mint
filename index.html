@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>XMinds Agent Pass</title>
+  <style>
+    :root { color-scheme: dark; --lime:#ccff00; --cyan:#29f2ff; --bg:#030712; --card:rgba(3,7,18,.84); --line:rgba(255,255,255,.14); }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family: Inter, Arial, sans-serif; background:var(--bg); color:#f9fafb; }
+    .wrap { min-height:100vh; display:grid; place-items:center; padding:42px 18px; background: radial-gradient(circle at top, #143044, #030712 55%); }
+    .card { width:min(1080px, 100%); border:1px solid rgba(204,255,0,.35); border-radius:28px; padding:clamp(22px, 4vw, 42px); background:var(--card); box-shadow:0 0 60px rgba(204,255,0,.12); }
+    h1 { font-size: clamp(40px, 8vw, 82px); line-height:.95; margin:0 0 16px; letter-spacing:-.05em; }
+    h2 { margin:30px 0 12px; font-size:20px; }
+    .accent { color:var(--lime); }
+    p { font-size:19px; color:#d1d5db; line-height:1.55; margin:0 0 12px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:16px; margin:24px 0; }
+    .tier, .wallet, .panel { border:1px solid var(--line); border-radius:18px; padding:18px; background:rgba(255,255,255,.05); }
+    .tier b, .wallet b { color:var(--cyan); }
+    .wallet { display:flex; flex-direction:column; gap:12px; }
+    .wallet small { color:#a7b0c0; line-height:1.45; }
+    button, select, a.button { border:0; border-radius:999px; padding:14px 20px; font-size:16px; font-weight:850; text-decoration:none; text-align:center; }
+    button, a.button { background:var(--lime); color:#111827; cursor:pointer; }
+    button.secondary, a.button.secondary { background:#111827; color:#fff; border:1px solid rgba(255,255,255,.22); }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    select { background:#111827; color:white; border:1px solid rgba(255,255,255,.2); }
+    .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:14px; }
+    .muted { font-size:14px; color:#9ca3af; margin-top:16px; word-break:break-word; line-height:1.55; }
+    .status { border:1px solid rgba(204,255,0,.24); background:rgba(204,255,0,.06); border-radius:16px; padding:14px 16px; }
+    code { color:var(--lime); }
+    .pill { display:inline-flex; gap:8px; align-items:center; padding:7px 11px; border-radius:999px; background:rgba(41,242,255,.1); color:#c9fbff; font-size:13px; font-weight:800; margin:5px 6px 0 0; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card">
+      <h1>XMinds <span class="accent">Agent Pass</span></h1>
+      <p>A Base Sepolia testnet utility NFT for AI-agent tools, trading research dashboards, automation templates, private reports, and early Max/XMinds experiments.</p>
+      <div class="grid">
+        <div class="tier"><b>Builder</b><br/>Agent templates, prompt packs, automation guides.</div>
+        <div class="tier"><b>Trader</b><br/>Dashboards, bot scoreboards, market playbooks.</div>
+        <div class="tier"><b>Founder</b><br/>All access, private drops, early experiments.</div>
+      </div>
+
+      <h2>Open in your wallet</h2>
+      <div class="grid">
+        <div class="wallet">
+          <b>MetaMask / Browser wallet</b>
+          <small>Best for desktop extensions. This connects directly on this page.</small>
+          <button id="browserConnect">Connect MetaMask / Browser</button>
+        </div>
+        <div class="wallet">
+          <b>Binance Web3 Wallet</b>
+          <small>One tap opens this mint page inside Binance's Web3 dApp browser. If the app does not catch it, paste the copied link in Binance Web3.</small>
+          <button id="openBinance">Open in Binance Wallet</button>
+        </div>
+        <div class="wallet">
+          <b>Base / Coinbase Wallet</b>
+          <small>One tap opens this mint page inside Coinbase/Base wallet browser.</small>
+          <button id="openCoinbase">Open in Base / Coinbase</button>
+        </div>
+      </div>
+      <div class="row">
+        <button class="secondary" id="copyLink">Copy wallet-safe page link</button>
+        <a class="button secondary" href="https://sepolia.basescan.org/address/0xa53559cBf0DBD9A02568B7dEE4F713A9c51F6991" target="_blank" rel="noopener">View contract</a>
+      </div>
+      <div class="muted" id="detectedWallets">Detecting wallets...</div>
+
+      <h2>Mint / check your pass</h2>
+      <div class="row">
+        <select id="tier" aria-label="Pass tier">
+          <option value="0">Builder</option>
+          <option value="1">Trader</option>
+          <option value="2">Founder</option>
+        </select>
+        <button id="mint" disabled>Mint Testnet Pass</button>
+        <button class="secondary" id="checkMine" disabled>Check my NFT</button>
+      </div>
+      <div class="muted status" id="status">Contract: <code>0xa53559cBf0DBD9A02568B7dEE4F713A9c51F6991</code></div>
+      <div class="muted">
+        <span class="pill">Network: Base Sepolia</span>
+        <span class="pill">Price: free test mint</span>
+        <span class="pill">Max: 3 per wallet</span>
+        <span class="pill">Prototype utility pass</span>
+      </div>
+      <div class="muted">If the NFT does not auto-appear in MetaMask, import it manually with the contract address and token ID shown after mint. Testnet NFTs often do not show automatically.</div>
+    </section>
+  </main>
+<script type="module">
+import { BrowserProvider, Contract, Interface } from 'https://cdn.jsdelivr.net/npm/ethers@6.15.0/+esm';
+
+const CONTRACT = '0xa53559cBf0DBD9A02568B7dEE4F713A9c51F6991';
+const BASE_SEPOLIA_CHAIN_ID = '0x14a34';
+const BASE_SEPOLIA = {
+  chainId: BASE_SEPOLIA_CHAIN_ID,
+  chainName: 'Base Sepolia',
+  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+  rpcUrls: ['https://sepolia.base.org'],
+  blockExplorerUrls: ['https://sepolia.basescan.org']
+};
+const ABI = [
+  'event Transfer(address indexed from,address indexed to,uint256 indexed tokenId)',
+  'function mint(uint256 quantity,uint8 tier) payable',
+  'function publicPrice() view returns (uint256)',
+  'function publicMintOpen() view returns (bool)',
+  'function totalMinted() view returns (uint256)',
+  'function maxSupply() view returns (uint256)',
+  'function balanceOf(address owner) view returns (uint256)',
+  'function ownerOf(uint256 tokenId) view returns (address)',
+  'function tokenURI(uint256 tokenId) view returns (string)'
+];
+
+let provider, signer, pass, selectedEip1193, connectedAddress;
+const iface = new Interface(ABI);
+const announcedProviders = new Map();
+const status = document.getElementById('status');
+const detectedWallets = document.getElementById('detectedWallets');
+const mintButton = document.getElementById('mint');
+const checkMineButton = document.getElementById('checkMine');
+
+function esc(value) { return String(value).replace(/[&<>'"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[c])); }
+function setStatus(html) { status.innerHTML = html; }
+function normalizeChainId(chainId) { return typeof chainId === 'number' ? '0x' + chainId.toString(16) : String(chainId || '').toLowerCase(); }
+function shortAddress(address) { return `${address.slice(0, 6)}...${address.slice(-4)}`; }
+function friendlyError(err) { return err?.shortMessage || err?.reason || err?.data?.message || err?.message || String(err); }
+function walletSafeUrl() {
+  const url = new URL(location.href);
+  url.hash = '';
+  const host = url.hostname;
+  if (host.endsWith('.ipfs.inbrowser.link')) url.hostname = host.replace('.ipfs.inbrowser.link', '.ipfs.dweb.link');
+  if (host === 'ipfs.io') url.hostname = 'dweb.link';
+  return url.toString();
+}
+function walletNameFromProvider(provider) {
+  if (!provider) return '';
+  if (provider.isCoinbaseWallet) return 'Coinbase Wallet';
+  if (provider.isBinance || provider.isBinanceWallet || provider.isBinanceChain) return 'Binance Wallet';
+  if (provider.isMetaMask) return 'MetaMask';
+  if (provider.isRabby) return 'Rabby Wallet';
+  if (provider.isTrust) return 'Trust Wallet';
+  return '';
+}
+function allProviderDetails() {
+  const list = [...announcedProviders.values()];
+  const seen = new Set(list.map(e => e.provider));
+  const add = (provider, name, rdns = '') => { if (provider && !seen.has(provider)) { list.push({ info:{ uuid:name, name, rdns }, provider }); seen.add(provider); } };
+  if (window.ethereum?.providers?.length) window.ethereum.providers.forEach((p, i) => add(p, walletNameFromProvider(p) || `Wallet ${i + 1}`));
+  else add(window.ethereum, walletNameFromProvider(window.ethereum) || 'Browser Wallet');
+  add(window.BinanceChain, 'Binance Wallet', 'com.binance.wallet');
+  return list;
+}
+function pickProvider() { return allProviderDetails()[0] || null; }
+function renderDetectedWallets() {
+  const names = allProviderDetails().map(e => e.info?.name || walletNameFromProvider(e.provider) || 'Injected wallet');
+  detectedWallets.textContent = names.length ? `Detected wallets: ${[...new Set(names)].join(', ')}` : 'No injected wallet detected here yet. For mobile, use the Binance/Base buttons above to open this page inside the wallet browser.';
+}
+async function ensureBaseSepolia(eip1193) {
+  const chainId = normalizeChainId(await eip1193.request({ method: 'eth_chainId' }).catch(() => ''));
+  if (chainId === BASE_SEPOLIA_CHAIN_ID) return;
+  try { await eip1193.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: BASE_SEPOLIA_CHAIN_ID }] }); }
+  catch (err) {
+    const msg = friendlyError(err).toLowerCase();
+    if (err?.code === 4902 || err?.code === -32603 || /unrecognized|unknown|not added|does not exist/.test(msg)) {
+      await eip1193.request({ method: 'wallet_addEthereumChain', params: [BASE_SEPOLIA] });
+      return;
+    }
+    throw err;
+  }
+}
+async function connectWallet() {
+  try {
+    const entry = pickProvider();
+    if (!entry?.provider) return setStatus('No wallet provider detected. Use the Binance/Base buttons above on mobile, or install MetaMask/Rabby on desktop.');
+    selectedEip1193 = entry.provider;
+    setStatus(`Opening ${esc(entry.info?.name || 'wallet')}... approve the popup.`);
+    await selectedEip1193.request({ method: 'eth_requestAccounts' });
+    await ensureBaseSepolia(selectedEip1193);
+    provider = new BrowserProvider(selectedEip1193);
+    signer = await provider.getSigner();
+    pass = new Contract(CONTRACT, ABI, signer);
+    connectedAddress = await signer.getAddress();
+    const [open, total, max, bal] = await Promise.all([pass.publicMintOpen(), pass.totalMinted(), pass.maxSupply(), pass.balanceOf(connectedAddress)]);
+    mintButton.disabled = !open;
+    checkMineButton.disabled = false;
+    setStatus(`Connected: <code>${esc(shortAddress(connectedAddress))}</code><br/>Mint open: <b>${open}</b> &bull; Minted: ${total}/${max} &bull; Your balance: ${bal}`);
+  } catch (err) {
+    mintButton.disabled = true;
+    checkMineButton.disabled = true;
+    setStatus(`Wallet connect failed: ${esc(friendlyError(err))}`);
+  }
+}
+function openExternalWallet(kind) {
+  const dapp = walletSafeUrl();
+  navigator.clipboard?.writeText(dapp).catch(() => {});
+  if (kind === 'coinbase') {
+    location.href = `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(dapp)}`;
+    return;
+  }
+  if (kind === 'binance') {
+    // Binance does not consistently expose one public deep-link format across devices, so this uses the common app route and still copies the wallet-safe URL as fallback.
+    location.href = `https://app.binance.com/cedefi/wallet/dapp?url=${encodeURIComponent(dapp)}`;
+    setTimeout(() => setStatus(`If Binance did not open, paste this copied link in Binance App > Web3 Wallet > dApp browser:<br/><code>${esc(dapp)}</code>`), 1200);
+  }
+}
+async function findOwnedTokenIds(owner) {
+  const total = Number(await pass.totalMinted());
+  const owned = [];
+  for (let tokenId = 1; tokenId <= total; tokenId++) {
+    try {
+      const tokenOwner = await pass.ownerOf(tokenId);
+      if (tokenOwner.toLowerCase() === owner.toLowerCase()) owned.push(tokenId);
+    } catch {}
+  }
+  return owned;
+}
+async function checkMine() {
+  if (!pass || !connectedAddress) return setStatus('Connect your wallet first.');
+  const owned = await findOwnedTokenIds(connectedAddress);
+  if (!owned.length) return setStatus(`This connected wallet does not own an XMinds Agent Pass yet.<br/>Address: <code>${esc(connectedAddress)}</code>`);
+  const links = owned.map(id => `<a href="https://sepolia.basescan.org/nft/${CONTRACT}/${id}" target="_blank" rel="noopener">Token #${id}</a>`).join(', ');
+  setStatus(`Your XMinds Agent Pass token(s): ${links}<br/>To import in MetaMask: Contract <code>${CONTRACT}</code>, Token ID <code>${owned[0]}</code>`);
+}
+function tokenIdFromReceipt(receipt, toAddress) {
+  for (const log of receipt.logs) {
+    try {
+      const parsed = iface.parseLog(log);
+      if (parsed?.name === 'Transfer' && parsed.args.to.toLowerCase() === toAddress.toLowerCase()) return parsed.args.tokenId.toString();
+    } catch {}
+  }
+  return null;
+}
+
+document.getElementById('browserConnect').onclick = connectWallet;
+document.getElementById('openBinance').onclick = () => openExternalWallet('binance');
+document.getElementById('openCoinbase').onclick = () => openExternalWallet('coinbase');
+document.getElementById('copyLink').onclick = async () => {
+  const link = walletSafeUrl();
+  try { await navigator.clipboard.writeText(link); setStatus('Wallet-safe mint page link copied.'); }
+  catch { setStatus(`Copy this wallet-safe mint page link:<br/><code>${esc(link)}</code>`); }
+};
+document.getElementById('checkMine').onclick = () => checkMine().catch(err => setStatus(`Check failed: ${esc(friendlyError(err))}`));
+document.getElementById('mint').onclick = async () => {
+  try {
+    if (!pass) return setStatus('Connect a wallet first.');
+    await ensureBaseSepolia(selectedEip1193);
+    const tier = Number(document.getElementById('tier').value);
+    const price = await pass.publicPrice();
+    const tx = await pass.mint(1, tier, { value: price });
+    setStatus(`Mint tx sent: <code>${esc(tx.hash)}</code><br/>Waiting for confirmation...`);
+    const receipt = await tx.wait();
+    const tokenId = tokenIdFromReceipt(receipt, connectedAddress);
+    if (tokenId) {
+      setStatus(`Mint confirmed ✅<br/>Token ID: <code>${esc(tokenId)}</code><br/>Import in MetaMask: contract <code>${CONTRACT}</code>, token ID <code>${esc(tokenId)}</code><br/><a href="https://sepolia.basescan.org/nft/${CONTRACT}/${esc(tokenId)}" target="_blank" rel="noopener">View NFT on BaseScan</a>`);
+    } else {
+      setStatus(`Mint confirmed ✅<br/>Tx: <code>${esc(tx.hash)}</code><br/><a href="https://sepolia.basescan.org/tx/${esc(tx.hash)}" target="_blank" rel="noopener">View tx on BaseScan</a>`);
+    }
+  } catch (err) {
+    setStatus(`Mint failed: ${esc(friendlyError(err))}`);
+  }
+};
+
+window.addEventListener('eip6963:announceProvider', event => {
+  const detail = event.detail;
+  if (detail?.provider && detail?.info?.uuid) announcedProviders.set(detail.info.uuid, detail);
+  renderDetectedWallets();
+});
+window.dispatchEvent(new Event('eip6963:requestProvider'));
+setTimeout(renderDetectedWallets, 500);
+</script>
+</body>
+</html>
