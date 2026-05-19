@@ -110,7 +110,7 @@
     const s = BigInt(wei).toString().padStart(19, '0');
     return s.slice(0, -18) + '.' + s.slice(-18, -14);
   }
-  function mintUrl() { return 'https://absentmindz.github.io/xminds-agent-pass-mint/?v=max10'; }
+  function mintUrl() { return 'https://absentmindz.github.io/xminds-agent-pass-mint/?v=buttonfree'; }
   function pickProvider() {
     if (window.ethereum && Array.isArray(window.ethereum.providers) && window.ethereum.providers.length) {
       return window.ethereum.providers.find(p => p.isMetaMask) || window.ethereum.providers.find(p => p.isCoinbaseWallet) || window.ethereum.providers.find(p => p.isBinance || p.isBinanceWallet) || window.ethereum.providers[0];
@@ -136,20 +136,22 @@
     const open = await callUint(SELECTORS.publicMintOpen) === 1n;
     const total = await callUint(SELECTORS.totalMinted);
     const max = await callUint(SELECTORS.maxSupply);
-    const nftBal = account ? await callUint(SELECTORS.balanceOf, addrParam(account)) : 0n;
-    const walletMinted = account ? await callUint(SELECTORS.mintedByWallet, addrParam(account)) : 0n;
-    const walletMax = await callUint(SELECTORS.maxPerWallet);
-    const ethBal = account ? hexToBigInt(await request('eth_getBalance', [account, 'latest'])) : 0n;
-    mintBtn.disabled = !open || !account || walletMinted >= walletMax || ethBal === 0n;
+    const nftBal = account ? await callUint(SELECTORS.balanceOf, addrParam(account)).catch(() => 0n) : 0n;
+    const walletMinted = account ? await callUint(SELECTORS.mintedByWallet, addrParam(account)).catch(() => 0n) : 0n;
+    const walletMax = await callUint(SELECTORS.maxPerWallet).catch(() => 10n);
+    const ethBal = account ? hexToBigInt(await request('eth_getBalance', [account, 'latest']).catch(() => '0x0')) : 0n;
+    const chainId = String(await request('eth_chainId').catch(() => '')).toLowerCase();
+    // Keep the mint button available after connect. Some wallet browsers misreport balance; let wallet/chain decide.
+    mintBtn.disabled = !open || !account || walletMinted >= walletMax;
     checkBtn.disabled = !account;
     connectBtn.textContent = account ? 'Connected: ' + short(account) : 'Connect Wallet';
     if (walletMinted >= walletMax) {
-      return setStatus(`Connected: <code>${esc(short(account))}</code><br/>This wallet already minted ${walletMinted}/${walletMax}. Use another wallet or raise the limit again.`, true);
+      return setStatus(`Connected: <code>${esc(short(account))}</code><br/>This wallet already minted ${walletMinted}/${walletMax}. Use another wallet or ask Max to raise the limit again.<br/>Chain: <code>${esc(chainId)}</code>`, true);
     }
-    if (ethBal === 0n) {
-      return setStatus(`Connected: <code>${esc(short(account))}</code><br/>This wallet has 0 Base Sepolia ETH for gas. The NFT is free, but gas needs testnet ETH.`, true);
-    }
-    setStatus(`Connected to <b>Base Sepolia</b>: <code>${esc(short(account))}</code><br/>Mint open: <b>${open}</b> &bull; Total minted: ${total}/${max}<br/>This wallet minted: ${walletMinted}/${walletMax} &bull; NFT balance: ${nftBal}<br/>Base Sepolia ETH for gas: ${formatEth(ethBal)} ETH<br/><span class="tiny">NFT price is 0 ETH. Wallet gas prompt is testnet Base Sepolia ETH only.</span>`);
+    const gasLine = ethBal === 0n
+      ? `<br/><b>Warning:</b> this page reads 0 Base Sepolia ETH. You can still tap Mint, but wallet may fail if it truly has no Base Sepolia test ETH.`
+      : `<br/>Base Sepolia ETH for gas: ${formatEth(ethBal)} ETH`;
+    setStatus(`Connected to <b>Base Sepolia</b>: <code>${esc(short(account))}</code><br/>Chain: <code>${esc(chainId)}</code> &bull; Mint open: <b>${open}</b> &bull; Total minted: ${total}/${max}<br/>This wallet minted: ${walletMinted}/${walletMax} &bull; NFT balance: ${nftBal}${gasLine}<br/><span class="tiny">NFT price is 0 ETH. Wallet gas prompt is testnet Base Sepolia ETH only, not normal Base mainnet ETH.</span>`);
   }
   async function connect() {
     try {
