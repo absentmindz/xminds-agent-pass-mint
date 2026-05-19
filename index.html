@@ -88,7 +88,7 @@
     blockExplorerUrls: ['https://sepolia.basescan.org']
   };
   const SELECTORS = {
-    mint: '0xfb2f1ffb', publicPrice: '0xa945bf80', publicMintOpen: '0xbcc9ca5b', totalMinted: '0xa2309ff8', maxSupply: '0xd5abeb01', balanceOf: '0x70a08231', ownerOf: '0x6352211e'
+    mint: '0xfb2f1ffb', publicPrice: '0xa945bf80', publicMintOpen: '0xbcc9ca5b', totalMinted: '0xa2309ff8', maxSupply: '0xd5abeb01', balanceOf: '0x70a08231', ownerOf: '0x6352211e', maxPerWallet: '0x453c2310', mintedByWallet: '0x0d758111'
   };
   const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
   let eth = null;
@@ -106,7 +106,11 @@
   function uintHex(n) { return BigInt(n).toString(16); }
   function addrParam(addr) { return pad64(addr.toLowerCase().replace(/^0x/, '')); }
   function short(addr) { return addr.slice(0, 6) + '...' + addr.slice(-4); }
-  function mintUrl() { return 'https://absentmindz.github.io/xminds-agent-pass-mint/?v=rawrpc'; }
+  function formatEth(wei) {
+    const s = BigInt(wei).toString().padStart(19, '0');
+    return s.slice(0, -18) + '.' + s.slice(-18, -14);
+  }
+  function mintUrl() { return 'https://absentmindz.github.io/xminds-agent-pass-mint/?v=max10'; }
   function pickProvider() {
     if (window.ethereum && Array.isArray(window.ethereum.providers) && window.ethereum.providers.length) {
       return window.ethereum.providers.find(p => p.isMetaMask) || window.ethereum.providers.find(p => p.isCoinbaseWallet) || window.ethereum.providers.find(p => p.isBinance || p.isBinanceWallet) || window.ethereum.providers[0];
@@ -132,11 +136,20 @@
     const open = await callUint(SELECTORS.publicMintOpen) === 1n;
     const total = await callUint(SELECTORS.totalMinted);
     const max = await callUint(SELECTORS.maxSupply);
-    const bal = account ? await callUint(SELECTORS.balanceOf, addrParam(account)) : 0n;
-    mintBtn.disabled = !open || !account;
+    const nftBal = account ? await callUint(SELECTORS.balanceOf, addrParam(account)) : 0n;
+    const walletMinted = account ? await callUint(SELECTORS.mintedByWallet, addrParam(account)) : 0n;
+    const walletMax = await callUint(SELECTORS.maxPerWallet);
+    const ethBal = account ? hexToBigInt(await request('eth_getBalance', [account, 'latest'])) : 0n;
+    mintBtn.disabled = !open || !account || walletMinted >= walletMax || ethBal === 0n;
     checkBtn.disabled = !account;
     connectBtn.textContent = account ? 'Connected: ' + short(account) : 'Connect Wallet';
-    setStatus(`Connected to <b>Base Sepolia</b>: <code>${esc(short(account))}</code><br/>Mint open: <b>${open}</b> &bull; Minted: ${total}/${max} &bull; Your balance: ${bal}<br/><span class="tiny">Wallet may ask for gas. NFT price is 0 ETH; gas is testnet Base Sepolia ETH.</span>`);
+    if (walletMinted >= walletMax) {
+      return setStatus(`Connected: <code>${esc(short(account))}</code><br/>This wallet already minted ${walletMinted}/${walletMax}. Use another wallet or raise the limit again.`, true);
+    }
+    if (ethBal === 0n) {
+      return setStatus(`Connected: <code>${esc(short(account))}</code><br/>This wallet has 0 Base Sepolia ETH for gas. The NFT is free, but gas needs testnet ETH.`, true);
+    }
+    setStatus(`Connected to <b>Base Sepolia</b>: <code>${esc(short(account))}</code><br/>Mint open: <b>${open}</b> &bull; Total minted: ${total}/${max}<br/>This wallet minted: ${walletMinted}/${walletMax} &bull; NFT balance: ${nftBal}<br/>Base Sepolia ETH for gas: ${formatEth(ethBal)} ETH<br/><span class="tiny">NFT price is 0 ETH. Wallet gas prompt is testnet Base Sepolia ETH only.</span>`);
   }
   async function connect() {
     try {
