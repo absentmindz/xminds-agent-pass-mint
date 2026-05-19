@@ -52,13 +52,13 @@
         </div>
         <div class="wallet">
           <b>Binance Web3 Wallet</b>
-          <small>One tap opens this mint page inside Binance's Web3 dApp browser. If the app does not catch it, paste the copied link in Binance Web3.</small>
-          <button id="openBinance">Open in Binance Wallet</button>
+          <small>Copies this page and opens Binance Web3. If Binance shows an expired QR, use Web3 Wallet &gt; Discover/dApp browser and paste the copied link.</small>
+          <button id="openBinance">Copy + Open Binance Web3</button>
         </div>
         <div class="wallet">
-          <b>Base / Coinbase Wallet</b>
-          <small>One tap opens this mint page inside Coinbase/Base wallet browser.</small>
-          <button id="openCoinbase">Open in Base / Coinbase</button>
+          <b>Coinbase Wallet / Base network</b>
+          <small>Uses Coinbase Wallet's dApp deep link. If it only opens the app home, paste the copied link into Coinbase Wallet's browser tab. The Base app itself may not open arbitrary testnet dApps.</small>
+          <button id="openCoinbase">Open in Coinbase Wallet</button>
         </div>
       </div>
       <div class="row">
@@ -190,17 +190,24 @@ async function connectWallet() {
     setStatus(`Wallet connect failed: ${esc(friendlyError(err))}`);
   }
 }
+async function copyDappLink(dapp) {
+  try { await navigator.clipboard.writeText(dapp); return true; }
+  catch { return false; }
+}
 function openExternalWallet(kind) {
   const dapp = walletSafeUrl();
-  navigator.clipboard?.writeText(dapp).catch(() => {});
+  copyDappLink(dapp);
   if (kind === 'coinbase') {
-    location.href = `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(dapp)}`;
+    setStatus(`Opening Coinbase Wallet... copied fallback link:<br/><code>${esc(dapp)}</code><br/>If it opens only the app home, paste the copied link into Coinbase Wallet's browser tab.`);
+    // Try the native Coinbase Wallet scheme first, then the official universal dApp link.
+    location.href = `cbwallet://dapp?url=${encodeURIComponent(dapp)}`;
+    setTimeout(() => { location.href = `https://go.cb-w.com/dapp?cb_url=${encodeURIComponent(dapp)}`; }, 900);
     return;
   }
   if (kind === 'binance') {
-    // Binance does not consistently expose one public deep-link format across devices, so this uses the common app route and still copies the wallet-safe URL as fallback.
-    location.href = `https://app.binance.com/cedefi/wallet/dapp?url=${encodeURIComponent(dapp)}`;
-    setTimeout(() => setStatus(`If Binance did not open, paste this copied link in Binance App > Web3 Wallet > dApp browser:<br/><code>${esc(dapp)}</code>`), 1200);
+    setStatus(`Copied mint link. Opening Binance Web3...<br/>If Binance shows an expired QR, ignore it and paste the copied link in Binance App > Web3 Wallet > Discover/dApp browser:<br/><code>${esc(dapp)}</code>`);
+    // Avoid app.binance.com/cedefi/wallet/dapp QR links; they can be session-based and expire.
+    location.href = 'https://www.binance.com/en/web3wallet';
   }
 }
 async function findOwnedTokenIds(owner) {
@@ -236,7 +243,7 @@ document.getElementById('openBinance').onclick = () => openExternalWallet('binan
 document.getElementById('openCoinbase').onclick = () => openExternalWallet('coinbase');
 document.getElementById('copyLink').onclick = async () => {
   const link = walletSafeUrl();
-  try { await navigator.clipboard.writeText(link); setStatus('Wallet-safe mint page link copied.'); }
+  try { await navigator.clipboard.writeText(link); setStatus(`Wallet-safe mint page link copied:<br/><code>${esc(link)}</code>`); }
   catch { setStatus(`Copy this wallet-safe mint page link:<br/><code>${esc(link)}</code>`); }
 };
 document.getElementById('checkMine').onclick = () => checkMine().catch(err => setStatus(`Check failed: ${esc(friendlyError(err))}`));
